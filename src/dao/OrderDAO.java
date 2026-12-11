@@ -1,3 +1,4 @@
+
 package src.dao;
 
 import java.util.List;
@@ -8,18 +9,17 @@ import src.model.OrderStatus;
 
 public interface OrderDAO {
 
-    boolean saveOrder(Order order);
+    int saveOrder(Order order);
 
     Optional<Order> getOrderById(int orderId);
+
+    List<Order> getAllOrders();
 
     List<Order> getOrdersByBuyer(int buyerId);
 
     List<Order> getOrdersBySeller(int sellerId);
 
-    boolean updateOrderStatus(
-        int orderId,
-        OrderStatus status
-    );
+    boolean updateOrderStatus(int orderId, OrderStatus status);
 
     boolean updateOrder(Order order);
 
