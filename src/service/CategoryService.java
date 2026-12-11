@@ -1,24 +1,26 @@
 
 package src.service;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import src.dao.CategoryDAO;
+import src.dao.impl.CategoryDAOImpl;
 import src.model.Category;
 import src.util.ValidationUtil;
 
 public class CategoryService {
 
-    // Temporary in-memory storage
-    private ArrayList<Category> categories = new ArrayList<>();
+    private final CategoryDAO categoryDAO;
 
-    // Automatically generate category IDs
-    private int nextCategoryId = 1;
+    public CategoryService() {
+        this.categoryDAO = new CategoryDAOImpl();
+    }
 
     // Check duplicate category name
     private boolean isDuplicateCategory(String name) {
 
-        for (Category category : categories) {
+        for (Category category : categoryDAO.getAllCategories()) {
 
             if (category.getName().equalsIgnoreCase(name.trim())) {
                 return true;
@@ -33,49 +35,53 @@ public class CategoryService {
 
         if (ValidationUtil.isEmpty(name)) {
             throw new IllegalArgumentException(
-                "Category name cannot be empty."
-            );
+                    "Category name cannot be empty.");
         }
 
         if (ValidationUtil.isEmpty(description)) {
             throw new IllegalArgumentException(
-                "Category description cannot be empty."
-            );
+                    "Category description cannot be empty.");
         }
 
         if (isDuplicateCategory(name)) {
             throw new IllegalArgumentException(
-                "Category already exists."
-            );
+                    "Category already exists.");
         }
 
         Category category = new Category(
-            nextCategoryId++,
-            name.trim(),
-            description.trim()
+                0,
+                name.trim(),
+                description.trim()
         );
 
-        categories.add(category);
+        if (!categoryDAO.saveCategory(category)) {
+            throw new RuntimeException("Could not save category.");
+        }
 
-        return category;
+        // Retrieve the saved category with its database-generated ID
+        for (Category savedCategory : categoryDAO.getAllCategories()) {
+
+            if (savedCategory.getName().equalsIgnoreCase(name.trim())) {
+                return savedCategory;
+            }
+        }
+
+        throw new RuntimeException(
+                "Category saved but could not be retrieved.");
     }
 
     // Find category using ID
     public Category getCategoryById(int categoryId) {
 
-        for (Category category : categories) {
+        Optional<Category> category =
+                categoryDAO.getCategoryById(categoryId);
 
-            if (category.getCategoryId() == categoryId) {
-                return category;
-            }
-        }
-
-        return null;
+        return category.orElse(null);
     }
 
     // Get all categories
     public List<Category> getAllCategories() {
-        return new ArrayList<>(categories);
+        return categoryDAO.getAllCategories();
     }
 
     // Update category
@@ -89,11 +95,11 @@ public class CategoryService {
         if (category == null ||
             ValidationUtil.isEmpty(name) ||
             ValidationUtil.isEmpty(description)) {
+
             return false;
         }
 
-        // Allow keeping the same name while updating description.
-        for (Category existing : categories) {
+        for (Category existing : categoryDAO.getAllCategories()) {
 
             if (existing.getCategoryId() != categoryId &&
                 existing.getName().equalsIgnoreCase(name.trim())) {
@@ -103,11 +109,11 @@ public class CategoryService {
         }
 
         category.updateCategoryName(
-            name.trim(),
-            description.trim()
+                name.trim(),
+                description.trim()
         );
 
-        return true;
+        return categoryDAO.updateCategory(category);
     }
 
     // Delete category
@@ -119,8 +125,6 @@ public class CategoryService {
             return false;
         }
 
-        categories.remove(category);
-
-        return true;
+        return categoryDAO.deleteCategory(categoryId);
     }
 }
