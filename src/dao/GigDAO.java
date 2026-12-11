@@ -7,7 +7,7 @@ import src.model.Gig;
 
 public interface GigDAO {
 
-    boolean saveGig(Gig gig);
+    int saveGig(Gig gig);
 
     Optional<Gig> getGigById(int gigId);
 

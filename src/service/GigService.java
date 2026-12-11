@@ -4,7 +4,10 @@ package src.service;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import src.dao.GigDAO;
+import src.dao.impl.GigDAOImpl;
 import src.model.Gig;
 import src.model.GigStatus;
 import src.model.User;
@@ -14,21 +17,15 @@ import src.util.ValidationUtil;
 
 public class GigService {
 
-    // Temporary in-memory storage
-    private ArrayList<Gig> gigs = new ArrayList<>();
+    private final GigDAO gigDAO;
+    private final UserService userService;
+    private final CategoryService categoryService;
 
-    // Automatically generate Gig IDs
-    private int nextGigId = 1;
-
-    // Shared service objects
-    private UserService userService;
-    private CategoryService categoryService;
-
-    // Constructor injection
     public GigService(
             UserService userService,
             CategoryService categoryService) {
 
+        this.gigDAO = new GigDAOImpl();
         this.userService = userService;
         this.categoryService = categoryService;
     }
@@ -45,9 +42,23 @@ public class GigService {
     private boolean isValidCategory(int categoryId) {
 
         Category category =
-            categoryService.getCategoryById(categoryId);
+                categoryService.getCategoryById(categoryId);
 
         return category != null;
+    }
+
+    // Validate delivery time
+    private boolean isValidDeliveryTime(String deliveryTime) {
+
+        if (ValidationUtil.isEmpty(deliveryTime)) {
+            return false;
+        }
+
+        try {
+            return Integer.parseInt(deliveryTime.trim()) > 0;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     // Create new Gig
@@ -60,67 +71,64 @@ public class GigService {
             String deliveryTime) {
 
         if (!isValidSeller(sellerId)) {
-            throw new IllegalArgumentException(
-                "Invalid seller."
-            );
+            throw new IllegalArgumentException("Invalid seller.");
         }
 
         if (ValidationUtil.isEmpty(title) ||
             ValidationUtil.isEmpty(description) ||
-            ValidationUtil.isEmpty(deliveryTime)) {
+            !isValidDeliveryTime(deliveryTime)) {
 
             throw new IllegalArgumentException(
-                "Gig details cannot be empty."
-            );
+                    "Invalid gig details or delivery time.");
         }
 
         if (price <= 0 || Double.isNaN(price) ||
             Double.isInfinite(price)) {
 
             throw new IllegalArgumentException(
-                "Price must be greater than zero."
-            );
+                    "Price must be greater than zero.");
         }
 
         if (!isValidCategory(categoryId)) {
             throw new IllegalArgumentException(
-                "Category does not exist."
-            );
+                    "Category does not exist.");
         }
 
         Timestamp currentTime =
-            new Timestamp(System.currentTimeMillis());
+                new Timestamp(System.currentTimeMillis());
 
         Gig gig = new Gig(
-            nextGigId++,
-            title.trim(),
-            description.trim(),
-            sellerId,
-            categoryId,
-            price,
-            deliveryTime.trim(),
-            GigStatus.ACTIVE,
-            currentTime,
-            currentTime,
-            0.0,
-            0
+                0,
+                title.trim(),
+                description.trim(),
+                sellerId,
+                categoryId,
+                price,
+                deliveryTime.trim(),
+                GigStatus.ACTIVE,
+                currentTime,
+                currentTime,
+                0.0,
+                0
         );
 
-        gigs.add(gig);
+        int generatedId = gigDAO.saveGig(gig);
 
-        return gig;
+        return gigDAO.getGigById(generatedId)
+                .orElseThrow(() ->
+                        new RuntimeException(
+                                "Gig was saved but could not be retrieved."));
     }
 
     // Find Gig by ID
     public Gig getGigById(int gigId) {
 
-        for (Gig gig : gigs) {
+        Optional<Gig> result = gigDAO.getGigById(gigId);
 
-            if (gig.getGigId() == gigId &&
-                gig.getStatus() != GigStatus.DELETED) {
+        if (result.isPresent() &&
+            result.get().getStatus() != GigStatus.DELETED) {
 
-                return gig;
-            }
+            return result.get();
         }
 
         return null;
@@ -129,10 +137,10 @@ public class GigService {
     // Get all active Gigs
     public List<Gig> getAllGigs() {
 
-        ArrayList<Gig> activeGigs = new ArrayList<>();
+        List<Gig> allGigs = gigDAO.getAllGigs();
+        List<Gig> activeGigs = new ArrayList<>();
 
-        for (Gig gig : gigs) {
-
+        for (Gig gig : allGigs) {
             if (gig.getStatus() == GigStatus.ACTIVE) {
                 activeGigs.add(gig);
             }
@@ -144,59 +152,34 @@ public class GigService {
     // Get Gigs by Seller
     public List<Gig> getGigsBySeller(int sellerId) {
 
-        ArrayList<Gig> sellerGigs = new ArrayList<>();
+        List<Gig> sellerGigs =
+                gigDAO.getGigsBySeller(sellerId);
 
-        for (Gig gig : gigs) {
+        List<Gig> result = new ArrayList<>();
 
-            if (gig.getSellerId() == sellerId &&
-                gig.getStatus() != GigStatus.DELETED) {
-
-                sellerGigs.add(gig);
+        for (Gig gig : sellerGigs) {
+            if (gig.getStatus() != GigStatus.DELETED) {
+                result.add(gig);
             }
         }
 
-        return sellerGigs;
+        return result;
     }
 
     // Get Gigs by Category
     public List<Gig> getGigsByCategory(int categoryId) {
 
-        ArrayList<Gig> categoryGigs = new ArrayList<>();
-
-        for (Gig gig : gigs) {
-
-            if (gig.getCategoryId() == categoryId &&
-                gig.getStatus() == GigStatus.ACTIVE) {
-
-                categoryGigs.add(gig);
-            }
-        }
-
-        return categoryGigs;
+        return gigDAO.getGigsByCategory(categoryId);
     }
 
-    // Search Gigs by title or description
+    // Search Gigs
     public List<Gig> searchGigs(String keyword) {
 
-        ArrayList<Gig> matchingGigs = new ArrayList<>();
-
         if (ValidationUtil.isEmpty(keyword)) {
-            return matchingGigs;
+            return new ArrayList<>();
         }
 
-        String search = keyword.trim().toLowerCase();
-
-        for (Gig gig : gigs) {
-
-            if (gig.getStatus() == GigStatus.ACTIVE &&
-                (gig.getTitle().toLowerCase().contains(search) ||
-                 gig.getDescription().toLowerCase().contains(search))) {
-
-                matchingGigs.add(gig);
-            }
-        }
-
-        return matchingGigs;
+        return gigDAO.searchGigs(keyword.trim());
     }
 
     // Update Gig
@@ -220,7 +203,7 @@ public class GigService {
 
         if (ValidationUtil.isEmpty(title) ||
             ValidationUtil.isEmpty(description) ||
-            ValidationUtil.isEmpty(deliveryTime) ||
+            !isValidDeliveryTime(deliveryTime) ||
             price <= 0 || Double.isNaN(price) ||
             Double.isInfinite(price) ||
             !isValidCategory(categoryId)) {
@@ -235,7 +218,7 @@ public class GigService {
         gig.setDeliveryTime(deliveryTime.trim());
         gig.updateGig();
 
-        return true;
+        return gigDAO.updateGig(gig);
     }
 
     // Delete Gig (Soft Delete)
@@ -249,9 +232,7 @@ public class GigService {
             return false;
         }
 
-        gig.deleteGig();
-
-        return true;
+        return gigDAO.deleteGig(gigId);
     }
 
     // Activate Gig
@@ -268,7 +249,7 @@ public class GigService {
 
         gig.activate();
 
-        return true;
+        return gigDAO.updateGig(gig);
     }
 
     // Deactivate Gig
@@ -284,6 +265,6 @@ public class GigService {
 
         gig.deactivate();
 
-        return true;
+        return gigDAO.updateGig(gig);
     }
 }
