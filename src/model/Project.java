@@ -1,3 +1,4 @@
+
 package src.model;
 
 import java.sql.Timestamp;
@@ -8,40 +9,70 @@ public class Project {
     private int clientId;
     private String title;
     private String description;
-    private double budget;
+    private double minBudget;
+    private double maxBudget;
     private Timestamp deadline;
     private ProjectStatus status;
     private Timestamp createdAt;
     private Timestamp updatedAt;
 
     public Project(int projectId, int clientId, String title,
-        String description, double budget, Timestamp deadline,
-        ProjectStatus status, Timestamp createdAt,
-        Timestamp updatedAt) {
+            String description, double minBudget, double maxBudget,
+            Timestamp deadline, ProjectStatus status,
+            Timestamp createdAt, Timestamp updatedAt) {
 
         this.projectId = projectId;
         this.clientId = clientId;
         this.title = title;
         this.description = description;
-        this.budget = budget;
+        this.minBudget = minBudget;
+        this.maxBudget = maxBudget;
         this.deadline = deadline;
         this.status = status;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
 
-    // Getters
-    public int getProjectId() { return projectId; }
-    public int getClientId() { return clientId; }
-    public String getTitle() { return title; }
-    public String getDescription() { return description; }
-    public double getBudget() { return budget; }
-    public Timestamp getDeadline() { return deadline; }
-    public ProjectStatus getStatus() { return status; }
-    public Timestamp getCreatedAt() { return createdAt; }
-    public Timestamp getUpdatedAt() { return updatedAt; }
+    public int getProjectId() {
+        return projectId;
+    }
 
-    // Setters
+    public int getClientId() {
+        return clientId;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public double getMinBudget() {
+        return minBudget;
+    }
+
+    public double getMaxBudget() {
+        return maxBudget;
+    }
+
+    public Timestamp getDeadline() {
+        return deadline;
+    }
+
+    public ProjectStatus getStatus() {
+        return status;
+    }
+
+    public Timestamp getCreatedAt() {
+        return createdAt;
+    }
+
+    public Timestamp getUpdatedAt() {
+        return updatedAt;
+    }
+
     public void setTitle(String title) {
         this.title = title;
         updateTimestamp();
@@ -52,8 +83,13 @@ public class Project {
         updateTimestamp();
     }
 
-    public void setBudget(double budget) {
-        this.budget = budget;
+    public void setMinBudget(double minBudget) {
+        this.minBudget = minBudget;
+        updateTimestamp();
+    }
+
+    public void setMaxBudget(double maxBudget) {
+        this.maxBudget = maxBudget;
         updateTimestamp();
     }
 
@@ -62,24 +98,21 @@ public class Project {
         updateTimestamp();
     }
 
-    // Project operations
     public void updateStatus(ProjectStatus status) {
         this.status = status;
         updateTimestamp();
     }
 
     public void cancelProject() {
-        this.status = ProjectStatus.CANCELLED;
-        updateTimestamp();
+        updateStatus(ProjectStatus.CANCELLED);
     }
 
     public void completeProject() {
-        this.status = ProjectStatus.COMPLETED;
-        updateTimestamp();
+        updateStatus(ProjectStatus.COMPLETED);
     }
 
     public boolean isOpen() {
-        return this.status == ProjectStatus.OPEN;
+        return status == ProjectStatus.OPEN;
     }
 
     private void updateTimestamp() {
