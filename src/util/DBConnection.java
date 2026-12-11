@@ -12,24 +12,26 @@ public class DBConnection {
 
     private static final String USERNAME = "root";
 
-    private static final String PASSWORD = "your_password";
+    private static final String PASSWORD =
+        System.getenv("DB_PASSWORD");
 
-    // Private constructor prevents object creation
     private DBConnection() {
     }
 
-    // Establish database connection
     public static Connection getConnection()
             throws SQLException {
 
+        if (PASSWORD == null || PASSWORD.isEmpty()) {
+            throw new SQLException(
+                "DB_PASSWORD environment variable is not set."
+            );
+        }
+
         return DriverManager.getConnection(
-            URL,
-            USERNAME,
-            PASSWORD
+            URL, USERNAME, PASSWORD
         );
     }
 
-    // Test database connection
     public static boolean testConnection() {
 
         try (Connection con = getConnection()) {
