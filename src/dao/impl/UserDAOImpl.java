@@ -20,77 +20,87 @@ public class UserDAOImpl implements UserDAO {
             "LEFT JOIN buyer_profiles bp ON u.user_id = bp.buyer_id " +
             "LEFT JOIN seller_profiles sp ON u.user_id = sp.seller_id ";
 
+    // Save Buyer or Seller
     @Override
-    public boolean saveUser(User user) {
+    public int saveUser(User user) {
 
-        String sql = "INSERT INTO users " +
+        String userSql = "INSERT INTO users " +
                 "(name, email, password_hash, role, phone, created_at, active) " +
                 "VALUES (?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?)";
+
+        String profileSql;
+
+        if (user instanceof Buyer) {
+            profileSql = "INSERT INTO buyer_profiles " +
+                    "(buyer_id, address) VALUES (?, ?)";
+        } else if (user instanceof Seller) {
+            profileSql = "INSERT INTO seller_profiles " +
+                    "(seller_id, bio, skills, experience, is_verified) " +
+                    "VALUES (?, ?, ?, ?, ?)";
+        } else {
+            throw new IllegalArgumentException("Unsupported user subtype");
+        }
 
         try (Connection con = DBConnection.getConnection()) {
 
             con.setAutoCommit(false);
 
-            try (PreparedStatement ps = con.prepareStatement(
-                    sql, Statement.RETURN_GENERATED_KEYS)) {
-
-                ps.setString(1, user.getName());
-                ps.setString(2, user.getEmail());
-                ps.setString(3, user.getPassword());
-                ps.setString(4, dbRole(user.getRole()));
-                ps.setString(5, user.getPhone());
-                ps.setTimestamp(6, user.getCreatedAt());
-                ps.setBoolean(7, user.isActive());
-
-                if (ps.executeUpdate() != 1) {
-                    con.rollback();
-                    return false;
-                }
-
+            try {
                 int userId;
 
-                try (ResultSet keys = ps.getGeneratedKeys()) {
-                    if (!keys.next()) {
-                        con.rollback();
-                        return false;
+                try (PreparedStatement ps = con.prepareStatement(
+                        userSql, Statement.RETURN_GENERATED_KEYS)) {
+
+                    ps.setString(1, user.getName());
+                    ps.setString(2, user.getEmail());
+                    ps.setString(3, user.getPassword());
+                    ps.setString(4, dbRole(user.getRole()));
+                    ps.setString(5, user.getPhone());
+                    ps.setTimestamp(6, user.getCreatedAt());
+                    ps.setBoolean(7, user.isActive());
+
+                    ps.executeUpdate();
+
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        if (!keys.next()) {
+                            throw new SQLException("User ID was not generated.");
+                        }
+                        userId = keys.getInt(1);
                     }
-                    userId = keys.getInt(1);
                 }
 
-                if (user instanceof Buyer) {
-                    Buyer buyer = (Buyer) user;
+                try (PreparedStatement ps = con.prepareStatement(profileSql)) {
 
-                    try (PreparedStatement profile = con.prepareStatement(
-                            "INSERT INTO buyer_profiles (buyer_id, address) VALUES (?, ?)")) {
+                    ps.setInt(1, userId);
 
-                        profile.setInt(1, userId);
-                        profile.setString(2, buyer.getAddress());
-                        profile.executeUpdate();
+                    if (user instanceof Buyer) {
+
+                        Buyer buyer = (Buyer) user;
+                        ps.setString(2, buyer.getAddress());
+
+                    } else {
+
+                        Seller seller = (Seller) user;
+
+                        ps.setString(2, seller.getBio());
+                        ps.setString(3, seller.getSkills());
+
+                        String experience = seller.getExperience();
+
+                        if (experience == null || experience.trim().isEmpty()) {
+                            ps.setNull(4, Types.INTEGER);
+                        } else {
+                            ps.setInt(4, Integer.parseInt(experience.trim()));
+                        }
+
+                        ps.setBoolean(5, seller.isVerified());
                     }
 
-                } else if (user instanceof Seller) {
-                    Seller seller = (Seller) user;
-
-                    try (PreparedStatement profile = con.prepareStatement(
-                            "INSERT INTO seller_profiles " +
-                                    "(seller_id, bio, skills, experience, is_verified) " +
-                                    "VALUES (?, ?, ?, ?, ?)")) {
-
-                        profile.setInt(1, userId);
-                        profile.setString(2, seller.getBio());
-                        profile.setString(3, seller.getSkills());
-                        profile.setInt(4, Integer.parseInt(seller.getExperience()));
-                        profile.setBoolean(5, seller.isVerified());
-                        profile.executeUpdate();
-                    }
-
-                } else {
-                    throw new IllegalArgumentException(
-                            "Unsupported user subtype");
+                    ps.executeUpdate();
                 }
 
                 con.commit();
-                return true;
+                return userId;
 
             } catch (Exception e) {
                 con.rollback();
@@ -102,6 +112,7 @@ public class UserDAOImpl implements UserDAO {
         }
     }
 
+    // Get user by ID
     @Override
     public Optional<User> getUserById(int userId) {
 
@@ -123,6 +134,7 @@ public class UserDAOImpl implements UserDAO {
         }
     }
 
+    // Get user by email
     @Override
     public Optional<User> getUserByEmail(String email) {
 
@@ -144,6 +156,7 @@ public class UserDAOImpl implements UserDAO {
         }
     }
 
+    // Validate login
     @Override
     public boolean validateLogin(String email, String password) {
 
@@ -167,6 +180,7 @@ public class UserDAOImpl implements UserDAO {
         }
     }
 
+    // Update user profile
     @Override
     public boolean updateUser(User user) {
 
@@ -190,6 +204,7 @@ public class UserDAOImpl implements UserDAO {
                 }
 
                 if (user instanceof Buyer) {
+
                     Buyer buyer = (Buyer) user;
 
                     try (PreparedStatement profile = con.prepareStatement(
@@ -197,10 +212,12 @@ public class UserDAOImpl implements UserDAO {
 
                         profile.setString(1, buyer.getAddress());
                         profile.setInt(2, user.getUserId());
+
                         profile.executeUpdate();
                     }
 
                 } else if (user instanceof Seller) {
+
                     Seller seller = (Seller) user;
 
                     try (PreparedStatement profile = con.prepareStatement(
@@ -209,9 +226,18 @@ public class UserDAOImpl implements UserDAO {
 
                         profile.setString(1, seller.getBio());
                         profile.setString(2, seller.getSkills());
-                        profile.setInt(3, Integer.parseInt(seller.getExperience()));
+
+                        String experience = seller.getExperience();
+
+                        if (experience == null || experience.trim().isEmpty()) {
+                            profile.setNull(3, Types.INTEGER);
+                        } else {
+                            profile.setInt(3, Integer.parseInt(experience.trim()));
+                        }
+
                         profile.setBoolean(4, seller.isVerified());
                         profile.setInt(5, user.getUserId());
+
                         profile.executeUpdate();
                     }
 
@@ -233,6 +259,7 @@ public class UserDAOImpl implements UserDAO {
         }
     }
 
+    // Soft delete user
     @Override
     public boolean deleteUser(int userId) {
 
@@ -249,6 +276,7 @@ public class UserDAOImpl implements UserDAO {
         }
     }
 
+    // Convert ResultSet into Buyer or Seller object
     private User mapUser(ResultSet rs) throws SQLException {
 
         int id = rs.getInt("user_id");
@@ -262,6 +290,7 @@ public class UserDAOImpl implements UserDAO {
         UserRole role = parseRole(rs.getString("role"));
 
         if (role == UserRole.BUYER) {
+
             return new Buyer(
                     id, name, email, password, phone,
                     createdAt, active, rs.getString("address"));
@@ -281,6 +310,7 @@ public class UserDAOImpl implements UserDAO {
     }
 
     private UserRole parseRole(String value) {
+
         if ("BUYER".equalsIgnoreCase(value)) {
             return UserRole.BUYER;
         }

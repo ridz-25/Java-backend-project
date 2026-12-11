@@ -6,7 +6,7 @@ import src.model.User;
 
 public interface UserDAO {
 
-    boolean saveUser(User user);
+    int saveUser(User user);
 
     Optional<User> getUserById(int userId);
 

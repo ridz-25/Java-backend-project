@@ -2,9 +2,10 @@
 package src.service;
 
 import java.sql.Timestamp;
-import java.util.ArrayList;
-import java.util.List;
+// import java.util.List;
 
+import src.dao.UserDAO;
+import src.dao.impl.UserDAOImpl;
 import src.model.User;
 import src.model.Buyer;
 import src.model.Seller;
@@ -13,22 +14,10 @@ import src.util.PasswordUtil;
 
 public class UserService {
 
-    // Temporary in-memory storage
-    private ArrayList<User> users = new ArrayList<>();
+    private final UserDAO userDAO;
 
-    // Automatically generate user IDs
-    private int nextUserId = 1;
-
-    // Check whether email already exists
-    private boolean isEmailRegistered(String email) {
-
-        for (User user : users) {
-            if (user.getEmail().equalsIgnoreCase(email.trim())) {
-                return true;
-            }
-        }
-
-        return false;
+    public UserService() {
+        this.userDAO = new UserDAOImpl();
     }
 
     // Register Buyer
@@ -42,35 +31,32 @@ public class UserService {
         if (ValidationUtil.isEmpty(name) ||
             ValidationUtil.isEmpty(address)) {
             throw new IllegalArgumentException(
-                "Name and address cannot be empty."
-            );
+                    "Name and address cannot be empty.");
         }
 
         validateCommonDetails(email, password, phone);
+        checkDuplicateEmail(email);
 
-        if (isEmailRegistered(email)) {
-            throw new IllegalArgumentException(
-                "Email is already registered."
-            );
-        }
-
-        String hashedPassword =
-            PasswordUtil.hashPassword(password);
+        String hashedPassword = PasswordUtil.hashPassword(password);
 
         Buyer buyer = new Buyer(
-            nextUserId++,
-            name.trim(),
-            email.trim(),
-            hashedPassword,
-            phone.trim(),
-            new Timestamp(System.currentTimeMillis()),
-            true,
-            address.trim()
+                0,
+                name.trim(),
+                email.trim(),
+                hashedPassword,
+                phone.trim(),
+                new Timestamp(System.currentTimeMillis()),
+                true,
+                address.trim()
         );
 
-        users.add(buyer);
+        int userId = userDAO.saveUser(buyer);
 
-        return buyer;
+        return userDAO.getUserById(userId)
+                .filter(Buyer.class::isInstance)
+                .map(Buyer.class::cast)
+                .orElseThrow(() ->
+                        new RuntimeException("Buyer registration could not be verified."));
     }
 
     // Register Seller
@@ -85,38 +71,47 @@ public class UserService {
 
         if (ValidationUtil.isEmpty(name)) {
             throw new IllegalArgumentException(
-                "Name cannot be empty."
-            );
+                    "Name cannot be empty.");
         }
 
         validateCommonDetails(email, password, phone);
+        checkDuplicateEmail(email);
 
-        if (isEmailRegistered(email)) {
-            throw new IllegalArgumentException(
-                "Email is already registered."
-            );
+        if (experience != null && !experience.trim().isEmpty()) {
+            try {
+                if (Integer.parseInt(experience.trim()) < 0) {
+                    throw new IllegalArgumentException(
+                            "Experience cannot be negative.");
+                }
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException(
+                        "Experience must be a valid number.");
+            }
         }
 
-        String hashedPassword =
-            PasswordUtil.hashPassword(password);
+        String hashedPassword = PasswordUtil.hashPassword(password);
 
         Seller seller = new Seller(
-            nextUserId++,
-            name.trim(),
-            email.trim(),
-            hashedPassword,
-            phone.trim(),
-            new Timestamp(System.currentTimeMillis()),
-            true,
-            bio == null ? "" : bio.trim(),
-            skills == null ? "" : skills.trim(),
-            experience == null ? "" : experience.trim(),
-            false
+                0,
+                name.trim(),
+                email.trim(),
+                hashedPassword,
+                phone.trim(),
+                new Timestamp(System.currentTimeMillis()),
+                true,
+                bio == null ? "" : bio.trim(),
+                skills == null ? "" : skills.trim(),
+                experience == null ? "" : experience.trim(),
+                false
         );
 
-        users.add(seller);
+        int userId = userDAO.saveUser(seller);
 
-        return seller;
+        return userDAO.getUserById(userId)
+                .filter(Seller.class::isInstance)
+                .map(Seller.class::cast)
+                .orElseThrow(() ->
+                        new RuntimeException("Seller registration could not be verified."));
     }
 
     // Common validation
@@ -126,22 +121,26 @@ public class UserService {
             String phone) {
 
         if (!ValidationUtil.isValidEmail(email)) {
-            throw new IllegalArgumentException(
-                "Invalid email address."
-            );
+            throw new IllegalArgumentException("Invalid email address.");
         }
 
         if (!ValidationUtil.isValidPassword(password)) {
             throw new IllegalArgumentException(
-                "Password must contain at least 8 characters, "
-                + "uppercase, lowercase, digit and special character."
-            );
+                    "Password must contain at least 8 characters, " +
+                    "uppercase, lowercase, digit and special character.");
         }
 
         if (!ValidationUtil.isValidPhone(phone)) {
+            throw new IllegalArgumentException("Invalid phone number.");
+        }
+    }
+
+    // Check duplicate email in database
+    private void checkDuplicateEmail(String email) {
+
+        if (userDAO.getUserByEmail(email.trim()).isPresent()) {
             throw new IllegalArgumentException(
-                "Invalid phone number."
-            );
+                    "Email is already registered.");
         }
     }
 
@@ -153,39 +152,23 @@ public class UserService {
             return null;
         }
 
-        for (User user : users) {
+        User user = userDAO.getUserByEmail(email.trim())
+                .orElse(null);
 
-            if (user.getEmail().equalsIgnoreCase(email.trim())
-                && user.isActive()
-                && PasswordUtil.verifyPassword(
-                    password, user.getPassword())) {
-
-                return user;
-            }
+        if (user == null || !user.isActive()) {
+            return null;
         }
 
-        return null;
+        return PasswordUtil.verifyPassword(
+                password, user.getPassword()) ? user : null;
     }
 
-    // Find user using ID
+    // Find user by ID
     public User getUserById(int userId) {
-
-        for (User user : users) {
-
-            if (user.getUserId() == userId) {
-                return user;
-            }
-        }
-
-        return null;
+        return userDAO.getUserById(userId).orElse(null);
     }
 
-    // Get all registered users
-    public List<User> getAllUsers() {
-        return new ArrayList<>(users);
-    }
-
-    // Update common profile details
+    // Update profile
     public boolean updateProfile(
             int userId,
             String name,
@@ -202,6 +185,6 @@ public class UserService {
         user.setName(name.trim());
         user.setPhone(phone.trim());
 
-        return true;
+        return userDAO.updateUser(user);
     }
 }
