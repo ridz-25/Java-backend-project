@@ -2,42 +2,36 @@
 package src.service;
 
 import java.sql.Timestamp;
-import java.util.ArrayList;
 import java.util.List;
 
+import src.dao.ReviewDAO;
+import src.dao.impl.ReviewDAOImpl;
 import src.model.Review;
 import src.model.Rating;
 import src.model.Order;
 import src.model.OrderStatus;
 import src.model.Buyer;
 import src.model.User;
-import src.model.Gig;
+// import src.model.Gig;
 import src.util.ValidationUtil;
 import src.dto.RatingSummaryDTO;
 
 public class ReviewService {
 
-    // In-memory storage
-    private ArrayList<Review> reviews = new ArrayList<>();
-    private ArrayList<Rating> ratings = new ArrayList<>();
-
-    // Automatic ID generation
-    private int nextReviewId = 1;
-    private int nextRatingId = 1;
-
-    // Shared services
-    private UserService userService;
-    private OrderService orderService;
-    private GigService gigService;
+    private final ReviewDAO reviewDAO;
+    private final UserService userService;
+    private final OrderService orderService;
+    // private final GigService gigService;
 
     public ReviewService(
             UserService userService,
             OrderService orderService,
             GigService gigService) {
 
+        this.reviewDAO = new ReviewDAOImpl();
         this.userService = userService;
         this.orderService = orderService;
-        this.gigService = gigService;
+        // this.gigService = gigService;
     }
 
     // Add Review
@@ -51,98 +45,75 @@ public class ReviewService {
 
         if (!(user instanceof Buyer) || !user.isActive()) {
             throw new IllegalArgumentException(
-                "Only active buyers can add reviews."
-            );
+                    "Only active buyers can add reviews.");
         }
 
         Order order = orderService.getOrderById(orderId);
 
         if (order == null ||
-            order.getBuyerId() != buyerId ||
-            order.getStatus() != OrderStatus.COMPLETED) {
+                order.getBuyerId() != buyerId ||
+                order.getStatus() != OrderStatus.COMPLETED) {
 
             throw new IllegalArgumentException(
-                "Review can only be added to your completed order."
-            );
+                    "Review can only be added to your completed order.");
         }
 
         if (!ValidationUtil.isValidRating(rating)) {
             throw new IllegalArgumentException(
-                "Rating must be between 1 and 5."
-            );
+                    "Rating must be between 1 and 5.");
         }
 
-        for (Review existingReview : reviews) {
+        for (Review existingReview : reviewDAO.getReviewsByGig(order.getGigId())) {
+
             if (existingReview.getOrderId() == orderId) {
                 throw new IllegalArgumentException(
-                    "This order already has a review."
-                );
+                        "This order already has a review.");
             }
         }
 
-        Timestamp currentTime =
-            new Timestamp(System.currentTimeMillis());
-
         Review review = new Review(
-            nextReviewId++,
-            orderId,
-            order.getGigId(),
-            buyerId,
-            rating,
-            comment == null ? "" : comment.trim(),
-            currentTime
-        );
+                0,
+                orderId,
+                order.getGigId(),
+                buyerId,
+                rating,
+                comment == null ? "" : comment.trim(),
+                new Timestamp(System.currentTimeMillis()));
 
-        reviews.add(review);
+        int generatedId = reviewDAO.saveReview(review);
 
-        updateGigRating(order.getGigId());
+        if (generatedId <= 0) {
+            throw new RuntimeException("Review could not be saved.");
+        }
 
-        return review;
+        return reviewDAO.getReviewById(generatedId)
+                .orElseThrow(() -> new RuntimeException(
+                        "Saved review could not be retrieved."));
     }
 
     // Get Review by ID
     public Review getReviewById(int reviewId) {
-
-        for (Review review : reviews) {
-            if (review.getReviewId() == reviewId) {
-                return review;
-            }
-        }
-
-        return null;
+        return reviewDAO.getReviewById(reviewId).orElse(null);
     }
 
     // Get all Reviews
     public List<Review> getAllReviews() {
-        return new ArrayList<>(reviews);
+        return reviewDAO.getAllReviews();
     }
 
     // Get Reviews by Gig
     public List<Review> getReviewsByGig(int gigId) {
-
-        ArrayList<Review> result = new ArrayList<>();
-
-        for (Review review : reviews) {
-            if (review.getGigId() == gigId) {
-                result.add(review);
-            }
-        }
-
-        return result;
+        return reviewDAO.getReviewsByGig(gigId);
     }
 
     // Get Reviews by Buyer
     public List<Review> getReviewsByBuyer(int buyerId) {
+        return reviewDAO.getReviewsByBuyer(buyerId);
+    }
 
-        ArrayList<Review> result = new ArrayList<>();
-
-        for (Review review : reviews) {
-            if (review.getReviewerId() == buyerId) {
-                result.add(review);
-            }
-        }
-
-        return result;
+    // Get Reviews by Seller
+    public List<Review> getReviewsBySeller(int sellerId) {
+        return reviewDAO.getReviewsBySeller(sellerId);
     }
 
     // Update Review
@@ -155,20 +126,16 @@ public class ReviewService {
         Review review = getReviewById(reviewId);
 
         if (review == null ||
-            review.getReviewerId() != buyerId ||
-            !ValidationUtil.isValidRating(newRating)) {
-
+                review.getReviewerId() != buyerId ||
+                !ValidationUtil.isValidRating(newRating)) {
             return false;
         }
 
         review.setRating(newRating);
         review.setComment(
-            newComment == null ? "" : newComment.trim()
-        );
+                newComment == null ? "" : newComment.trim());
 
-        updateGigRating(review.getGigId());
-
-        return true;
+        return reviewDAO.updateReview(review);
     }
 
     // Delete Review
@@ -177,38 +144,33 @@ public class ReviewService {
         Review review = getReviewById(reviewId);
 
         if (review == null ||
-            review.getReviewerId() != buyerId) {
-
+                review.getReviewerId() != buyerId) {
             return false;
         }
 
-        int gigId = review.getGigId();
-
-        reviews.remove(review);
-
-        updateGigRating(gigId);
-
-        return true;
+        return reviewDAO.deleteReview(reviewId);
     }
 
     // Get Rating Summary
     public Rating getRatingByGig(int gigId) {
 
-        for (Rating rating : ratings) {
-            if (rating.getGigId() == gigId) {
-                return rating;
-            }
-        }
+        double averageRating = reviewDAO.calculateAverageRating(gigId);
 
-        return null;
+        int totalReviews = reviewDAO.countReviewsByGig(gigId);
+
+        return new Rating(
+                0,
+                gigId,
+                averageRating,
+                totalReviews);
     }
 
     // Get Rating Summary using DTO
     public RatingSummaryDTO getRatingSummaryByGig(int gigId) {
 
-        int totalReviews = 0;
-        int totalRating = 0;
+        List<Review> reviews = reviewDAO.getReviewsByGig(gigId);
 
+        int totalReviews = reviews.size();
         int fiveStarCount = 0;
         int fourStarCount = 0;
         int threeStarCount = 0;
@@ -217,91 +179,36 @@ public class ReviewService {
 
         for (Review review : reviews) {
 
-            if (review.getGigId() == gigId) {
-
-                totalReviews++;
-                totalRating += review.getRating();
-
-                switch (review.getRating()) {
-
-                    case 5:
-                        fiveStarCount++;
-                        break;
-
-                    case 4:
-                        fourStarCount++;
-                        break;
-
-                    case 3:
-                        threeStarCount++;
-                        break;
-
-                    case 2:
-                        twoStarCount++;
-                        break;
-
-                    case 1:
-                        oneStarCount++;
-                        break;
-                }
+            switch (review.getRating()) {
+                case 5:
+                    fiveStarCount++;
+                    break;
+                case 4:
+                    fourStarCount++;
+                    break;
+                case 3:
+                    threeStarCount++;
+                    break;
+                case 2:
+                    twoStarCount++;
+                    break;
+                case 1:
+                    oneStarCount++;
+                    break;
             }
         }
 
         double averageRating = totalReviews == 0
-            ? 0.0
-            : (double) totalRating / totalReviews;
+                ? 0.0
+                : reviewDAO.calculateAverageRating(gigId);
 
         return new RatingSummaryDTO(
-            averageRating,
-            totalReviews,
-            fiveStarCount,
-            fourStarCount,
-            threeStarCount,
-            twoStarCount,
-            oneStarCount
-        );  
-    }
-
-    // Automatically calculate average rating
-    private void updateGigRating(int gigId) {
-
-        int totalReviews = 0;
-        int totalRating = 0;
-
-        for (Review review : reviews) {
-            if (review.getGigId() == gigId) {
-                totalReviews++;
-                totalRating += review.getRating();
-            }
-        }
-
-        double averageRating = totalReviews == 0
-            ? 0.0
-            : (double) totalRating / totalReviews;
-
-        Rating rating = getRatingByGig(gigId);
-
-        if (rating == null) {
-
-            rating = new Rating(
-                nextRatingId++,
-                gigId,
                 averageRating,
-                totalReviews
-            );
-
-            ratings.add(rating);
-
-        } else {
-
-            rating.setAverageRating(averageRating);
-            rating.setTotalReviews(totalReviews);
-        }
-
-        Gig gig = gigService.getGigById(gigId);
-
-        if (gig != null) {
-            gig.updateRating(averageRating, totalReviews);
-        }
+                totalReviews,
+                fiveStarCount,
+                fourStarCount,
+                threeStarCount,
+                twoStarCount,
+                oneStarCount);
     }
 }

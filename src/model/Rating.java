@@ -24,7 +24,7 @@ public class Rating {
     public double getAverageRating(){
         return averageRating;
     }
-    public int getTotalReiews(){
+    public int getTotalReviews(){
         return totalReviews;
     }
 
