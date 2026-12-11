@@ -220,8 +220,8 @@ public class GigDAOImpl implements GigDAO {
                 GigStatus.valueOf(rs.getString("status")),
                 rs.getTimestamp("created_at"),
                 rs.getTimestamp("updated_at"),
-                rs.getDouble("avg_rating"),
-                rs.getInt("review_count")
+                0.0,
+                0
         );
     }
 
