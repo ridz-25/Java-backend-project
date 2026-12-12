@@ -40,83 +40,103 @@ OrderService orderService = new OrderService(userService, gigService);
                 choice = Integer.parseInt(sc.nextLine());
 
                 switch (choice) {
-case 1:
-    System.out.println("\n===== USER REGISTRATION =====");
+                    case 1:
+                        System.out.println("\n===== USER REGISTRATION =====");
 
-    String name = InputHelper.getString("Enter your name: ");
-    String email = InputHelper.getString("Enter your email: ");
-    String password = InputHelper.getString("Enter your password: ");
-    String phone = InputHelper.getString("Enter your phone: ");
+                        String name = InputHelper.getString("Enter your name: ");
+                        String email = InputHelper.getString("Enter your email: ");
+                        String password = InputHelper.getString("Enter your password: ");
+                        String phone = InputHelper.getString("Enter your phone: ");
 
-    System.out.println("\n1. Register as Buyer");
-    System.out.println("2. Register as Seller");
+                        System.out.println("\n1. Register as Buyer");
+                        System.out.println("2. Register as Seller");
 
-    int role = InputHelper.getInt("Choose your role: ");
+                        int role = InputHelper.getInt("Choose your role: ");
 
-    try {
+                        try {
 
-        if (role == 1) {
+                            if (role == 1) {
 
-            String address = InputHelper.getString("Enter your address: ");
+                                String address = InputHelper.getString("Enter your address: ");
 
-            Buyer buyer = userService.registerBuyer(
-                name, email, password, phone, address
-            );
+                                Buyer buyer = userService.registerBuyer(
+                                    name, email, password, phone, address
+                                );
 
-            System.out.println("Buyer registered successfully!");
-            System.out.println("Your User ID: " + buyer.getUserId());
+                                System.out.println("Buyer registered successfully!");
+                                System.out.println("Your User ID: " + buyer.getUserId());
 
-        } else if (role == 2) {
+                            } else if (role == 2) {
 
-            String bio = InputHelper.getString("Enter your bio: ");
-            String skills = InputHelper.getString("Enter your skills: ");
-            String experience = InputHelper.getString("Enter your experience: ");
+                                String bio = InputHelper.getString("Enter your bio: ");
+                                String skills = InputHelper.getString("Enter your skills: ");
+                                String experience = InputHelper.getString("Enter your experience: ");
 
-            Seller seller = userService.registerSeller(
-                name, email, password, phone, bio, skills, experience
-            );
+                                Seller seller = userService.registerSeller(
+                                    name, email, password, phone, bio, skills, experience
+                                );
 
-            System.out.println("Seller registered successfully!");
-            System.out.println("Your User ID: " + seller.getUserId());
+                                System.out.println("Seller registered successfully!");
+                                System.out.println("Your User ID: " + seller.getUserId());
 
-        } else {
-            System.out.println("Invalid role!");
-        }
+                            } else {
+                                System.out.println("Invalid role!");
+                            }
 
-    } catch (IllegalArgumentException e) {
-        System.out.println("Registration failed: " + e.getMessage());
-    }
+                        } catch (IllegalArgumentException e) {
+                            System.out.println("Registration failed: " + e.getMessage());
+                        }
 
-    break;
+                        break;
 
                     case 2:
-    System.out.println("\n===== USER LOGIN =====");
+                        System.out.println("\n===== USER LOGIN =====");
 
-    String loginEmail = InputHelper.getString("Enter your email: ");
-    String loginPassword = InputHelper.getString("Enter your password: ");
+                        String loginEmail = InputHelper.getString("Enter your email: ");
+                        String loginPassword = InputHelper.getString("Enter your password: ");
 
-    if (loginEmail.trim().isEmpty() || loginPassword.trim().isEmpty()) {
-        System.out.println("Email and password cannot be empty!");
-        break;
-    }
+                        if (loginEmail.trim().isEmpty() || loginPassword.trim().isEmpty()) {
+                            System.out.println("Email and password cannot be empty!");
+                            break;
+                        }
 
-    User user = userService.login(loginEmail, loginPassword);
+                        User user = userService.login(loginEmail, loginPassword);
 
-if (user == null) {
-    System.out.println("Invalid email or password!");
-    break;
-}
+                        if (user == null) {
+                            System.out.println("Invalid email or password!");
+                            break;
+                        }
 
-System.out.println("\nLogin successful!");
-System.out.println("Welcome, " + user.getName());
+                        System.out.println("\nLogin successful!");
+                        System.out.println("Welcome, " + user.getName());
 
-if (user instanceof Buyer) {
-    System.out.println("Logged in as Buyer.");
+                        if (user instanceof Buyer) {
+                            System.out.println("Logged in as Buyer.");
 
-} else if (user instanceof Seller) {
-    System.out.println("Logged in as Seller.");
-}
-break;
+                            BuyerMenu buyerMenu = new BuyerMenu(
+                                gigService,
+                                orderService,
+                                user
+                            );
+
+                            buyerMenu.displayMenu();
+
+                        } else if (user instanceof Seller) {
+                            System.out.println("Logged in as Seller.");
+
+                            SellerMenu sellerMenu = new SellerMenu(
+                                gigService,
+                                orderService,
+                                user
+                            );
+
+                            sellerMenu.displayMenu();
+
+                        } else {
+                            System.out.println("Invalid user role.");
+                        }
+
+                        break;
 
                     case 3:
                         System.out.println("Thank you for using GigConnect!");
