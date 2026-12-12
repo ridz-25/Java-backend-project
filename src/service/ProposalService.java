@@ -1,10 +1,11 @@
 
 package src.service;
 
-import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
+import src.dao.ProposalDAO;
+import src.dao.impl.ProposalDAOImpl;
 import src.model.Proposal;
 import src.model.ProposalStatus;
 import src.model.Project;
@@ -16,11 +17,9 @@ import src.util.ValidationUtil;
 
 public class ProposalService {
 
-    private ArrayList<Proposal> proposals = new ArrayList<>();
-    private int nextProposalId = 1;
-
-    private ProjectService projectService;
-    private UserService userService;
+    private final ProposalDAO proposalDAO;
+    private final ProjectService projectService;
+    private final UserService userService;
 
     public ProposalService(
             ProjectService projectService,
@@ -28,15 +27,14 @@ public class ProposalService {
 
         if (projectService == null || userService == null) {
             throw new IllegalArgumentException(
-                "ProjectService and UserService are required."
-            );
+                    "ProjectService and UserService are required.");
         }
 
+        this.proposalDAO = new ProposalDAOImpl();
         this.projectService = projectService;
         this.userService = userService;
     }
 
-    // Validate active freelancer
     private boolean isValidFreelancer(int freelancerId) {
 
         User user = userService.getUserById(freelancerId);
@@ -44,7 +42,6 @@ public class ProposalService {
         return user instanceof Seller && user.isActive();
     }
 
-    // Submit a proposal
     public Proposal submitProposal(
             int projectId,
             int freelancerId,
@@ -56,121 +53,81 @@ public class ProposalService {
 
         if (project == null || project.getStatus() != ProjectStatus.OPEN) {
             throw new IllegalArgumentException(
-                "Project does not exist or is not open."
-            );
+                    "Project does not exist or is not open.");
         }
 
         if (!isValidFreelancer(freelancerId)) {
             throw new IllegalArgumentException(
-                "Invalid or inactive freelancer."
-            );
+                    "Invalid or inactive freelancer.");
         }
 
         if (ValidationUtil.isEmpty(coverLetter)) {
             throw new IllegalArgumentException(
-                "Cover letter is required."
-            );
+                    "Cover letter is required.");
         }
 
-        if (proposedBudget <= 0 || !Double.isFinite(proposedBudget)) {
+        if (!Double.isFinite(proposedBudget) || proposedBudget <= 0) {
             throw new IllegalArgumentException(
-                "Proposed budget must be greater than zero."
-            );
+                    "Proposed budget must be greater than zero.");
         }
 
         if (estimatedDays <= 0) {
             throw new IllegalArgumentException(
-                "Estimated days must be greater than zero."
-            );
+                    "Estimated days must be greater than zero.");
         }
 
-        // Prevent duplicate pending proposals
-        for (Proposal existing : proposals) {
+        for (Proposal existing : proposalDAO.getProposalsByProject(projectId)) {
 
-            if (existing.getProjectId() == projectId
-                    && existing.getFreelancerId() == freelancerId
+            if (existing.getFreelancerId() == freelancerId
                     && existing.isPending()) {
 
                 throw new IllegalArgumentException(
-                    "Freelancer already has a pending proposal for this project."
-                );
+                        "Freelancer already has a pending proposal for this project.");
             }
         }
 
         Proposal proposal = new Proposal(
-            nextProposalId++,
-            projectId,
-            freelancerId,
-            coverLetter.trim(),
-            proposedBudget,
-            estimatedDays,
-            ProposalStatus.PENDING,
-            new Timestamp(System.currentTimeMillis())
-        );
+                0,
+                projectId,
+                freelancerId,
+                coverLetter.trim(),
+                proposedBudget,
+                estimatedDays,
+                ProposalStatus.PENDING,
+                null);
 
-        proposals.add(proposal);
+        int generatedId = proposalDAO.saveProposal(proposal);
 
-        return proposal;
+        if (generatedId <= 0) {
+            throw new RuntimeException("Proposal submission failed.");
+        }
+
+        return getProposalById(generatedId);
     }
 
-    // Get proposal by ID
     public Proposal getProposalById(int proposalId) {
-
-        for (Proposal proposal : proposals) {
-
-            if (proposal.getProposalId() == proposalId) {
-                return proposal;
-            }
-        }
-
-        return null;
+        return proposalDAO.getProposalById(proposalId).orElse(null);
     }
 
-    // Get all proposals
     public List<Proposal> getAllProposals() {
-        return new ArrayList<>(proposals);
+        return proposalDAO.getAllProposals();
     }
 
-    // Get proposals for a project
     public List<Proposal> getProposalsByProject(int projectId) {
-
-        List<Proposal> result = new ArrayList<>();
-
-        for (Proposal proposal : proposals) {
-
-            if (proposal.getProjectId() == projectId) {
-                result.add(proposal);
-            }
-        }
-
-        return result;
+        return proposalDAO.getProposalsByProject(projectId);
     }
 
-    // Get proposals submitted by a freelancer
     public List<Proposal> getProposalsByFreelancer(int freelancerId) {
-
-        List<Proposal> result = new ArrayList<>();
-
-        for (Proposal proposal : proposals) {
-
-            if (proposal.getFreelancerId() == freelancerId) {
-                result.add(proposal);
-            }
-        }
-
-        return result;
+        return proposalDAO.getProposalsByFreelancer(freelancerId);
     }
 
-    // Get pending proposals for a project
     public List<Proposal> getPendingProposalsByProject(int projectId) {
 
         List<Proposal> result = new ArrayList<>();
 
-        for (Proposal proposal : proposals) {
+        for (Proposal proposal : proposalDAO.getProposalsByProject(projectId)) {
 
-            if (proposal.getProjectId() == projectId
-                    && proposal.isPending()) {
-
+            if (proposal.isPending()) {
                 result.add(proposal);
             }
         }
@@ -178,7 +135,6 @@ public class ProposalService {
         return result;
     }
 
-    // Accept a proposal (only project owner)
     public boolean acceptProposal(int proposalId, int clientId) {
 
         Proposal proposal = getProposalById(proposalId);
@@ -188,13 +144,11 @@ public class ProposalService {
         }
 
         Project project = projectService.getProjectById(
-            proposal.getProjectId()
-        );
+                proposal.getProjectId());
 
         if (project == null
                 || project.getClientId() != clientId
                 || project.getStatus() != ProjectStatus.OPEN) {
-
             return false;
         }
 
@@ -204,30 +158,31 @@ public class ProposalService {
             return false;
         }
 
-        // Accept selected proposal
-        proposal.acceptProposal();
+        boolean accepted = proposalDAO.updateProposalStatus(
+                proposalId, ProposalStatus.ACCEPTED.name());
 
-        // Reject other pending proposals for the same project
-        for (Proposal other : proposals) {
+        if (!accepted) {
+            return false;
+        }
 
-            if (other.getProjectId() == proposal.getProjectId()
-                    && other.getProposalId() != proposalId
+        for (Proposal other : proposalDAO.getProposalsByProject(proposal.getProjectId())) {
+
+            if (other.getProposalId() != proposalId
                     && other.isPending()) {
 
-                other.rejectProposal();
+                proposalDAO.updateProposalStatus(
+                        other.getProposalId(),
+                        ProposalStatus.REJECTED.name());
             }
         }
 
-        // Move project to IN_PROGRESS
         projectService.updateProjectStatus(
-            project.getProjectId(),
-            ProjectStatus.IN_PROGRESS
-        );
+                project.getProjectId(),
+                ProjectStatus.IN_PROGRESS);
 
         return true;
     }
 
-    // Reject a proposal (only project owner)
     public boolean rejectProposal(int proposalId, int clientId) {
 
         Proposal proposal = getProposalById(proposalId);
@@ -237,13 +192,11 @@ public class ProposalService {
         }
 
         Project project = projectService.getProjectById(
-            proposal.getProjectId()
-        );
+                proposal.getProjectId());
 
         if (project == null
                 || project.getClientId() != clientId
                 || project.getStatus() != ProjectStatus.OPEN) {
-
             return false;
         }
 
@@ -253,22 +206,17 @@ public class ProposalService {
             return false;
         }
 
-        proposal.rejectProposal();
-
-        return true;
+        return proposalDAO.updateProposalStatus(
+                proposalId, ProposalStatus.REJECTED.name());
     }
 
-    // Withdraw a proposal (only freelancer)
-    public boolean withdrawProposal(
-            int proposalId,
-            int freelancerId) {
+    public boolean withdrawProposal(int proposalId, int freelancerId) {
 
         Proposal proposal = getProposalById(proposalId);
 
         if (proposal == null
                 || proposal.getFreelancerId() != freelancerId
                 || !proposal.isPending()) {
-
             return false;
         }
 
@@ -276,22 +224,19 @@ public class ProposalService {
             return false;
         }
 
-        proposal.withdrawProposal();
-
-        return true;
+        return proposalDAO.updateProposalStatus(
+                proposalId, ProposalStatus.WITHDRAWN.name());
     }
 
-    // Count proposals
     public int getTotalProposals() {
-        return proposals.size();
+        return proposalDAO.getAllProposals().size();
     }
 
     public int getPendingProposalCount() {
 
         int count = 0;
 
-        for (Proposal proposal : proposals) {
-
+        for (Proposal proposal : proposalDAO.getAllProposals()) {
             if (proposal.isPending()) {
                 count++;
             }
