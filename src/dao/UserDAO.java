@@ -1,10 +1,13 @@
 package src.dao;
 
 import java.util.Optional;
+import java.util.List;
 
 import src.model.User;
 
 public interface UserDAO {
+
+    List<User> getAllUsers();
 
     int saveUser(User user);
 
@@ -17,4 +20,7 @@ public interface UserDAO {
     boolean updateUser(User user);
 
     boolean deleteUser(int userId);
+
+    boolean setUserActive(int userId, boolean active);
+    
 }

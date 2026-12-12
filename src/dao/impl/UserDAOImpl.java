@@ -1,6 +1,9 @@
 
 package src.dao.impl;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import src.dao.UserDAO;
 import src.model.Buyer;
 import src.model.Seller;
@@ -156,6 +159,29 @@ public class UserDAOImpl implements UserDAO {
         }
     }
 
+    // Get all users
+    @Override
+    public List<User> getAllUsers() {
+
+        String sql = SELECT_USER + "ORDER BY u.user_id";
+
+        List<User> users = new ArrayList<>();
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql);
+            ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                users.add(mapUser(rs));
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Could not retrieve all users", e);
+        }
+
+        return users;
+    }
+
     // Validate login
     @Override
     public boolean validateLogin(String email, String password) {
@@ -273,6 +299,24 @@ public class UserDAOImpl implements UserDAO {
 
         } catch (SQLException e) {
             throw new RuntimeException("Could not deactivate user", e);
+        }
+    }
+
+    // Updates the active status of a user in the database
+    @Override
+    public boolean setUserActive(int userId, boolean active) {
+        String sql = "UPDATE users SET active = ? WHERE user_id = ?";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setBoolean(1, active);
+            ps.setInt(2, userId);
+
+            return ps.executeUpdate() > 0;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Could not update user status", e);
         }
     }
 

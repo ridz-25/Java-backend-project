@@ -2,7 +2,7 @@
 package src.service;
 
 import java.sql.Timestamp;
-// import java.util.List;
+import java.util.List;
 
 import src.dao.UserDAO;
 import src.dao.impl.UserDAOImpl;
@@ -29,7 +29,7 @@ public class UserService {
             String address) {
 
         if (ValidationUtil.isEmpty(name) ||
-            ValidationUtil.isEmpty(address)) {
+                ValidationUtil.isEmpty(address)) {
             throw new IllegalArgumentException(
                     "Name and address cannot be empty.");
         }
@@ -47,16 +47,14 @@ public class UserService {
                 phone.trim(),
                 new Timestamp(System.currentTimeMillis()),
                 true,
-                address.trim()
-        );
+                address.trim());
 
         int userId = userDAO.saveUser(buyer);
 
         return userDAO.getUserById(userId)
                 .filter(Buyer.class::isInstance)
                 .map(Buyer.class::cast)
-                .orElseThrow(() ->
-                        new RuntimeException("Buyer registration could not be verified."));
+                .orElseThrow(() -> new RuntimeException("Buyer registration could not be verified."));
     }
 
     // Register Seller
@@ -102,16 +100,14 @@ public class UserService {
                 bio == null ? "" : bio.trim(),
                 skills == null ? "" : skills.trim(),
                 experience == null ? "" : experience.trim(),
-                false
-        );
+                false);
 
         int userId = userDAO.saveUser(seller);
 
         return userDAO.getUserById(userId)
                 .filter(Seller.class::isInstance)
                 .map(Seller.class::cast)
-                .orElseThrow(() ->
-                        new RuntimeException("Seller registration could not be verified."));
+                .orElseThrow(() -> new RuntimeException("Seller registration could not be verified."));
     }
 
     // Common validation
@@ -127,7 +123,7 @@ public class UserService {
         if (!ValidationUtil.isValidPassword(password)) {
             throw new IllegalArgumentException(
                     "Password must contain at least 8 characters, " +
-                    "uppercase, lowercase, digit and special character.");
+                            "uppercase, lowercase, digit and special character.");
         }
 
         if (!ValidationUtil.isValidPhone(phone)) {
@@ -148,7 +144,7 @@ public class UserService {
     public User login(String email, String password) {
 
         if (ValidationUtil.isEmpty(email) ||
-            ValidationUtil.isEmpty(password)) {
+                ValidationUtil.isEmpty(password)) {
             return null;
         }
 
@@ -168,6 +164,16 @@ public class UserService {
         return userDAO.getUserById(userId).orElse(null);
     }
 
+    // Updates user account status through UserDAO
+    public boolean setUserActive(int userId, boolean active) {
+        return userDAO.setUserActive(userId, active);
+    }
+
+    // Get all users
+    public List<User> getAllUsers() {
+        return userDAO.getAllUsers();
+    }
+
     // Update profile
     public boolean updateProfile(
             int userId,
@@ -177,8 +183,8 @@ public class UserService {
         User user = getUserById(userId);
 
         if (user == null ||
-            ValidationUtil.isEmpty(name) ||
-            !ValidationUtil.isValidPhone(phone)) {
+                ValidationUtil.isEmpty(name) ||
+                !ValidationUtil.isValidPhone(phone)) {
             return false;
         }
 
