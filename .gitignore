@@ -11,4 +11,5 @@
 /src/ProjectServiceTest.java
 /src/ProposalServiceTest.java
 /src/AssignmentServiceTest.java
+src/SkillServiceTest.java
 /src/TestDB.java
