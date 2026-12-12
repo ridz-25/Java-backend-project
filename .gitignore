@@ -15,3 +15,5 @@ src/SkillServiceTest.java
 /src/TestDB.java
 
 /bin
+# Ignore all compiled Java files
+*.class
