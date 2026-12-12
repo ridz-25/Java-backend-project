@@ -1,7 +1,6 @@
 package src.model;
 
 import java.sql.Timestamp;
-import java.util.List;
 
 public class Admin extends User {
 

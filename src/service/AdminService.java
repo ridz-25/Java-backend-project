@@ -26,8 +26,7 @@ public class AdminService {
 
         if (admin == null) {
             throw new IllegalArgumentException(
-                "Valid admin is required."
-            );
+                    "Valid admin is required.");
         }
 
         this.admin = admin;
@@ -71,13 +70,12 @@ public class AdminService {
         User user = userService.getUserById(userId);
 
         if (user == null ||
-            user.getRole() == admin.getRole() ||
-            !user.isActive()) {
+                user.getRole() == admin.getRole() ||
+                !user.isActive()) {
             return false;
         }
 
-        user.setActive(false);
-        return true;
+        return userService.setUserActive(userId, false);
     }
 
     // Unblock a user
@@ -90,13 +88,12 @@ public class AdminService {
         User user = userService.getUserById(userId);
 
         if (user == null ||
-            user.getRole() == admin.getRole() ||
-            user.isActive()) {
+                user.getRole() == admin.getRole() ||
+                user.isActive()) {
             return false;
         }
 
-        user.setActive(true);
-        return true;
+        return userService.setUserActive(userId, true);
     }
 
     // Get all active gigs
