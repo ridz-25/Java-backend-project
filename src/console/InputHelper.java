@@ -15,10 +15,10 @@ public class InputHelper {
     public static int getInt(String message) {
         while (true) {
             try {
-                System.out.print(message);
+                System.out.println(message);
                 return Integer.parseInt(sc.nextLine());
             } catch (NumberFormatException e) {
-                System.out.println("Please enter a valid number!");
+                System.out.println("try entering the valid number");
             }
         }
     }
