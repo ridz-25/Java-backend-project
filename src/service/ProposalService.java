@@ -33,7 +33,9 @@ public class ProposalService {
         this.proposalDAO = new ProposalDAOImpl();
         this.projectService = projectService;
         this.userService = userService;
-    }
+        
+}
+    
 
     private boolean isValidFreelancer(int freelancerId) {
 
