@@ -26,32 +26,32 @@ OrderService orderService = new OrderService(userService, gigService);
         int choice = 0;
 
         do {
-            System.out.println("\n================================");
+            System.out.println("\n----------------------------------");
             System.out.println("       WELCOME TO GIGCONNECT");
-            System.out.println("================================");
+            System.out.println("----------------------------------");
 
             System.out.println("1. Register");
             System.out.println("2. Login");
             System.out.println("3. Exit");
 
-            System.out.print("\nEnter a number for your choice: ");
+            System.out.print("\nEnter your choice: ");
 
             try {
                 choice = Integer.parseInt(sc.nextLine());
 
                 switch (choice) {
                     case 1:
-                        System.out.println("\n===== USER REGISTRATION =====");
+                        System.out.println("\n---- USER REGISTRATION -----");
 
-                        String name = InputHelper.getString("Enter your name: ");
-                        String email = InputHelper.getString("Enter your email: ");
-                        String password = InputHelper.getString("Enter your password: ");
-                        String phone = InputHelper.getString("Enter your phone: ");
+                        String name = InputHelper.getString("Enter name: ");
+                        String email = InputHelper.getString("Enter email: ");
+                        String password = InputHelper.getString("Enter password: ");
+                        String phone = InputHelper.getString("Enter phone: ");
 
                         System.out.println("\n1. Register as Buyer");
                         System.out.println("2. Register as Seller");
 
-                        int role = InputHelper.getInt("Choose your role: ");
+                        int role = InputHelper.getInt("Choose role: ");
 
                         try {
 
