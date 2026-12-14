@@ -1,6 +1,6 @@
 
 package src.service;
-
+import java.util.stream.Collectors;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
@@ -135,19 +135,30 @@ public class GigService {
     }
 
     // Get all active Gigs
+    // public List<Gig> getAllGigs() {
+
+    //     List<Gig> allGigs = gigDAO.getAllGigs();
+    //     List<Gig> activeGigs = new ArrayList<>();
+
+    //     for (Gig gig : allGigs) {
+    //         if (gig.getStatus() == GigStatus.ACTIVE) {
+    //             activeGigs.add(gig);
+    //         }
+    //     }
+
+    //     return activeGigs;
+    // }
     public List<Gig> getAllGigs() {
 
-        List<Gig> allGigs = gigDAO.getAllGigs();
-        List<Gig> activeGigs = new ArrayList<>();
+    return gigDAO.getAllGigs()
+            .stream()
+            .filter(gig -> gig.getStatus() == GigStatus.ACTIVE)
+            .sorted((g1, g2) ->
+                    Double.compare(g1.getPrice(), g2.getPrice()))
+            .collect(Collectors.toList());
+}
 
-        for (Gig gig : allGigs) {
-            if (gig.getStatus() == GigStatus.ACTIVE) {
-                activeGigs.add(gig);
-            }
-        }
 
-        return activeGigs;
-    }
 
     // Get Gigs by Seller
     public List<Gig> getGigsBySeller(int sellerId) {
