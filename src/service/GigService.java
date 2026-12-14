@@ -161,21 +161,29 @@ public class GigService {
 
 
     // Get Gigs by Seller
+    // public List<Gig> getGigsBySeller(int sellerId) {
+
+    //     List<Gig> sellerGigs =
+    //             gigDAO.getGigsBySeller(sellerId);
+
+    //     List<Gig> result = new ArrayList<>();
+
+    //     for (Gig gig : sellerGigs) {
+    //         if (gig.getStatus() != GigStatus.DELETED) {
+    //             result.add(gig);
+    //         }
+    //     }
+
+    //     return result;
+    // }
+
     public List<Gig> getGigsBySeller(int sellerId) {
 
-        List<Gig> sellerGigs =
-                gigDAO.getGigsBySeller(sellerId);
-
-        List<Gig> result = new ArrayList<>();
-
-        for (Gig gig : sellerGigs) {
-            if (gig.getStatus() != GigStatus.DELETED) {
-                result.add(gig);
-            }
-        }
-
-        return result;
-    }
+    return gigDAO.getGigsBySeller(sellerId)
+            .stream()
+            .filter(gig -> gig.getStatus() != GigStatus.DELETED)
+            .collect(Collectors.toList());
+}
 
     // Get Gigs by Category
     public List<Gig> getGigsByCategory(int categoryId) {
