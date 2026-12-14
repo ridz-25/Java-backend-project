@@ -46,7 +46,7 @@ public BuyerMenu(GigService gigService,
         for (Gig gig : gigs) {
             System.out.println("--------------------------");
             System.out.println("Gig ID: " + gig.getGigId());
-            System.out.println("Title: " + gig.getTitle());
+            System.out.println("Title of gig: " + gig.getTitle());
             System.out.println("Description: " + gig.getDescription());
             System.out.println("Price: Rs. " + gig.getPrice());
             System.out.println("Delivery: " + gig.getDeliveryTime());
@@ -56,7 +56,7 @@ public BuyerMenu(GigService gigService,
 
                 case 2:
     String keyword = InputHelper.getString(
-        "Enter keyword to search gigs: "
+        "Enter keyword to search gig: "
     );
 
     List<Gig> searchResults = gigService.searchGigs(keyword);
@@ -69,8 +69,8 @@ public BuyerMenu(GigService gigService,
         for (Gig gig : searchResults) {
             System.out.println("--------------------------");
             System.out.println("Gig ID: " + gig.getGigId());
-            System.out.println("Title: " + gig.getTitle());
-            System.out.println("Description: " + gig.getDescription());
+            System.out.println("Title of gig: " + gig.getTitle());
+            System.out.println("Description of gig: " + gig.getDescription());
             System.out.println("Price: Rs. " + gig.getPrice());
         }
     }
