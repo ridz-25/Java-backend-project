@@ -3,6 +3,9 @@ package src.console;
 import src.service.GigService;
 import src.service.OrderService;
 import src.model.User;
+import src.util.GigFileHandler;
+import java.nio.file.Path;
+import java.io.IOException;
 import src.model.Gig;
 import src.model.Order;
 // import src.model.OrderStatus;
@@ -26,11 +29,12 @@ public SellerMenu(GigService gigService,
         do {
             System.out.println("\n======= SELLER DASHBOARD =======");
             System.out.println("1. Create Gig");
-            System.out.println("2. View My Gigs");
-            System.out.println("3. Update Gig");
-            System.out.println("4. Delete Gig");
-            System.out.println("5. View Orders");
-            System.out.println("6. Logout");
+System.out.println("2. View My Gigs");
+System.out.println("3. Update Gig");
+System.out.println("4. Delete Gig");
+System.out.println("5. View Orders");
+System.out.println("6. Export My Gigs to CSV");
+System.out.println("7. Logout");
 
             choice = InputHelper.getInt("Enter your choice: ");
 
