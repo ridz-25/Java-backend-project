@@ -158,23 +158,23 @@ System.out.println("7. Logout");
                         }
                     }
                     break;
-case 6:
+                case 6:
 
-    try {
-        List<Gig> gigs = gigService.getGigsBySeller(
-                loggedInUser.getUserId());
+                    try {
+                        List<Gig> gigs = gigService.getGigsBySeller(
+                                loggedInUser.getUserId());
 
-        Path file = GigFileHandler.exportGigs(
-                loggedInUser.getUserId(), gigs);
+                        Path file = GigFileHandler.exportGigs(
+                                loggedInUser.getUserId(), gigs);
 
-        System.out.println("Gigs exported successfully!");
-        System.out.println("File saved at: " + file);
+                        System.out.println("Gigs exported successfully!");
+                        System.out.println("File saved at: " + file);
 
-    } catch (IOException e) {
-        System.out.println("File export failed: " + e.getMessage());
-    }
+                    } catch (IOException e) {
+                        System.out.println("File export failed: " + e.getMessage());
+                    }
 
-    break;
+                    break;
                 case 7:
                     System.out.println("Logging out...");
                     break;
@@ -183,7 +183,7 @@ case 6:
                     System.out.println("Invalid choice!");
             }
 
-        } while (choice != 6);
+        } while (choice != 7);
     }
 
     private double getPrice() {
