@@ -17,3 +17,5 @@ src/SkillServiceTest.java
 /bin
 # Ignore all compiled Java files
 *.class
+
+/reports/
